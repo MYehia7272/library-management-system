@@ -2,7 +2,7 @@ import sqlite3
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 DB_PATH = "library.db"
@@ -40,6 +40,10 @@ class BookIn(BaseModel):
     author: str
 
 
+class BorrowIn(BaseModel):
+    borrower_name: str
+
+
 @app.get("/")
 def home():
     return {"message": "Library Management System is running"}
@@ -71,3 +75,40 @@ def list_books(q: Optional[str] = None):
         rows = conn.execute("SELECT * FROM books ORDER BY id").fetchall()
     conn.close()
     return [dict(r) for r in rows]
+
+
+@app.post("/books/{book_id}/borrow")
+def borrow_book(book_id: int, body: BorrowIn):
+    conn = get_conn()
+    row = conn.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
+    if row is None:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Book not found")
+    if row["borrower_name"] is not None:
+        conn.close()
+        raise HTTPException(status_code=409, detail="Book is already borrowed")
+    conn.execute(
+        "UPDATE books SET borrower_name = ? WHERE id = ?",
+        (body.borrower_name, book_id),
+    )
+    conn.commit()
+    row = conn.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
+    conn.close()
+    return dict(row)
+
+
+@app.post("/books/{book_id}/return")
+def return_book(book_id: int):
+    conn = get_conn()
+    row = conn.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
+    if row is None:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Book not found")
+    if row["borrower_name"] is None:
+        conn.close()
+        raise HTTPException(status_code=409, detail="Book is not borrowed")
+    conn.execute("UPDATE books SET borrower_name = NULL WHERE id = ?", (book_id,))
+    conn.commit()
+    row = conn.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
+    conn.close()
+    return dict(row)

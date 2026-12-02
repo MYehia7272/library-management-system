@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Library</title>
+<style>
+body { font-family: sans-serif; max-width: 700px; margin: 2rem auto; padding: 0 1rem; }
+input { padding: 6px; margin-right: 6px; }
+button { padding: 6px 10px; margin-left: 8px; cursor: pointer; }
+li { margin: 8px 0; }
+</style>
+</head>
+<body>
+<h1>Library Management System</h1>
+<form id="add-form">
+  <input id="title" placeholder="Title">
+  <input id="author" placeholder="Author">
+  <button type="submit">Add book</button>
+</form>
+<p><input id="q" placeholder="Search title or author"><button onclick="load()">Search</button></p>
+<ul id="list"></ul>
+<script>
+async function act(url, body) {
+  const r = await fetch(url, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!r.ok) {
+    const e = await r.json();
+    alert(JSON.stringify(e.detail));
+  }
+  load();
+}
+async function load() {
+  const q = document.getElementById("q").value;
+  const r = await fetch("/books" + (q ? "?q=" + encodeURIComponent(q) : ""));
+  const books = await r.json();
+  const ul = document.getElementById("list");
+  ul.innerHTML = "";
+  books.forEach(function (b) {
+    const li = document.createElement("li");
+    li.textContent = b.title + " - " + b.author +
+      (b.borrower_name ? " (borrowed by " + b.borrower_name + ")" : " (available)");
+    const btn = document.createElement("button");
+    if (b.borrower_name) {
+      btn.textContent = "Return";
+      btn.onclick = function () { act("/books/" + b.id + "/return"); };
+    } else {
+      btn.textContent = "Borrow";
+      btn.onclick = function () {
+        const n = prompt("Borrower name?");
+        if (n) act("/books/" + b.id + "/borrow", {borrower_name: n});
+      };
+    }
+    li.appendChild(btn);
+    ul.appendChild(li);
+  });
+}
+document.getElementById("add-form").onsubmit = function (e) {
+  e.preventDefault();
+  const t = document.getElementById("title");
+  const a = document.getElementById("author");
+  act("/books", {title: t.value, author: a.value}).then(function () {
+    t.value = "";
+    a.value = "";
+  });
+};
+load();
+</script>
+</body>
+</html>

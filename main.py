@@ -1,24 +1,32 @@
 import sqlite3
-from contextlib import asynccontextmanager, closing
-from pathlib import Path
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-DB_PATH = Path(__file__).with_name("library.db")
+DB_PATH = "library.db"
+
+
+def get_conn():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    with closing(sqlite3.connect(DB_PATH)) as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS books (
-                id INTEGER PRIMARY KEY,
-                title TEXT NOT NULL,
-                author TEXT NOT NULL,
-                borrower_name TEXT
-            )
-        """)
-        conn.commit()
+    conn = get_conn()
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS books (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            author TEXT NOT NULL,
+            borrower_name TEXT
+        )
+        """
+    )
+    conn.commit()
+    conn.close()
     yield
 
 

@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 DB_PATH = "library.db"
 
@@ -36,12 +36,12 @@ app = FastAPI(title="Library Management System", lifespan=lifespan)
 
 
 class BookIn(BaseModel):
-    title: str
-    author: str
+    title: str = Field(min_length=1)
+    author: str = Field(min_length=1)
 
 
 class BorrowIn(BaseModel):
-    borrower_name: str
+    borrower_name: str = Field(min_length=1)
 
 
 @app.get("/")

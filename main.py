@@ -3,6 +3,9 @@ from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException
+from pathlib import Path
+
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 DB_PATH = "library.db"
@@ -112,3 +115,8 @@ def return_book(book_id: int):
     row = conn.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
     conn.close()
     return dict(row)
+
+
+@app.get("/ui", response_class=HTMLResponse)
+def ui():
+    return (Path(__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
